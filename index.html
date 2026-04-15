@@ -15,16 +15,14 @@
         .screen { position: absolute; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(0,0,0,0.8); padding: 20px; }
         #select-screen, #study-screen, #game-container, #win-screen { display: none; }
 
-        #mute-btn { position: fixed; top: 20px; right: 20px; z-index: 1000; background: white; border: none; border-radius: 50%; width: 50px; height: 50px; cursor: pointer; font-size: 1.5rem; }
+        #mute-btn { position: fixed; top: 20px; right: 20px; z-index: 1000; background: white; border: none; border-radius: 50%; width: 50px; height: 50px; cursor: pointer; font-size: 1.5rem; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 0 #ccc; }
 
-        /* Character Selection */
         .char-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 25px; width: 100%; max-width: 1200px; }
         .char-card { background: white; border: 10px solid #fff; border-radius: 30px; cursor: pointer; color: black; padding: 15px; transition: 0.3s; }
         .char-card img { width: 100%; height: 250px; object-fit: contain; }
         .p1-sel { border-color: var(--p1) !important; transform: scale(1.1); box-shadow: 0 0 30px var(--p1); }
         .p2-sel { border-color: var(--p2) !important; transform: scale(1.1); box-shadow: 0 0 30px var(--p2); }
 
-        /* Battle UI */
         .arena-layout { display: grid; grid-template-columns: 1fr 1fr; width: 100vw; height: 100vh; }
         .char-sprite { height: 45vh; width: auto; object-fit: contain; transition: 0.5s; }
         .hp-bar { width: 85%; height: 35px; background: #333; border: 4px solid #fff; border-radius: 20px; overflow: hidden; position: relative; }
@@ -34,12 +32,12 @@
         .btn-opt { border: 6px solid #fff; border-radius: 25px; background: #fff; cursor: pointer; padding: 5px; }
         .btn-opt img { width: 100%; height: 140px; object-fit: contain; }
         
-        /* Effects */
         .frozen { pointer-events: none; filter: grayscale(1) blur(8px); opacity: 0.4; transition: 0.3s; }
         .countdown { font-size: 12rem; color: var(--neon); text-shadow: 10px 10px 0 #000; z-index: 1001; }
-        .main-btn { padding: 25px 60px; font-size: 3rem; border-radius: 60px; background: var(--neon); border: none; cursor: pointer; font-weight: bold; }
+        .main-btn { padding: 25px 60px; font-size: 3rem; border-radius: 60px; background: var(--neon); border: none; cursor: pointer; font-weight: bold; animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); color: black; }
 
-        /* Win Screen */
+        @keyframes popIn { from { transform: scale(0); } to { transform: scale(1); } }
+
         #win-screen { background: radial-gradient(circle, #f1c40f, #e67e22); z-index: 2000; }
         .win-img { height: 70vh; filter: drop-shadow(0 0 30px white); animation: win-bounce 1s infinite alternate; }
         @keyframes win-bounce { from { transform: translateY(0) scale(1); } to { transform: translateY(-30px) scale(1.05); } }
@@ -88,7 +86,7 @@
     <div id="win-screen" class="screen">
         <h1 id="win-text" style="font-size: 5rem; text-shadow: 4px 4px 0 #000;">PLAYER 1 WINS!</h1>
         <img id="winner-big-img" class="win-img">
-        <button class="main-btn" onclick="location.reload()" style="margin-top:20px;">REMATCH</button>
+        <button class="main-btn" onclick="rematch()" style="margin-top:20px;">REMATCH</button>
     </div>
 
     <script>
@@ -108,11 +106,32 @@
 
         let p1CharIdx = null, p2CharIdx = null;
         let currentWord, h1=6, h2=6;
-        let audioRepeatInterval = null; // To track repeating voice
+        let audioRepeatInterval = null;
+        
+        // Music initialization
         const bgMusic = new Audio('bg_music.mp3');
         bgMusic.loop = true;
 
-        window.addEventListener('load', () => { bgMusic.play().catch(()=>{}); });
+        // Check for saved mute preference on startup
+        let isMuted = localStorage.getItem('pirateGameMuted') === 'true';
+        bgMusic.muted = isMuted;
+
+        window.addEventListener('load', () => { 
+            updateMuteButtonUI();
+            if(!isMuted) bgMusic.play().catch(()=>{}); 
+        });
+
+        function toggleMute() {
+            isMuted = !isMuted;
+            bgMusic.muted = isMuted;
+            localStorage.setItem('pirateGameMuted', isMuted);
+            updateMuteButtonUI();
+            if(!isMuted) bgMusic.play().catch(()=>{});
+        }
+
+        function updateMuteButtonUI() {
+            document.getElementById('mute-btn').innerText = isMuted ? "🔇" : "🔊";
+        }
 
         function speakFemale(text) {
             window.speechSynthesis.cancel();
@@ -122,13 +141,10 @@
             window.speechSynthesis.speak(msg);
         }
 
-        // Start repeating the word every 3 seconds
         function startRepeatingVoice(word) {
             stopRepeatingVoice();
-            speakFemale(word); // Play immediately first
-            audioRepeatInterval = setInterval(() => {
-                speakFemale(word);
-            }, 3000); 
+            speakFemale(word);
+            audioRepeatInterval = setInterval(() => { speakFemale(word); }, 3000); 
         }
 
         function stopRepeatingVoice() {
@@ -137,13 +153,9 @@
         }
 
         function playSound(file) { const s = new Audio(file); s.play().catch(e=>{}); }
-        function toggleMute() {
-            bgMusic.muted = !bgMusic.muted;
-            document.getElementById('mute-btn').innerText = bgMusic.muted ? "🔇" : "🔊";
-        }
 
         function showStudy() {
-            bgMusic.play();
+            if(!isMuted) bgMusic.play().catch(()=>{});
             document.getElementById('title-screen').style.display='none';
             document.getElementById('study-screen').style.display='flex';
             document.getElementById('study-content').innerHTML = questionBank.map(q => 
@@ -185,7 +197,10 @@
                 p2CharIdx = idx;
                 playSound(characters[idx].snd);
                 renderChars();
-                setTimeout(() => { document.getElementById('start-battle-btn').style.display = 'block'; }, 400);
+                setTimeout(() => { 
+                    playSound('fight_appear.mp3');
+                    document.getElementById('start-battle-btn').style.display = 'block'; 
+                }, 400);
             }
         }
 
@@ -197,6 +212,8 @@
             
             const overlay = document.getElementById('countdown-overlay');
             overlay.style.display = 'flex';
+            playSound('fight_sound.mp3');
+
             let count = 3;
             const cd = setInterval(() => {
                 count--;
@@ -212,8 +229,6 @@
         function nextRound() {
             const target = questionBank[Math.floor(Math.random() * questionBank.length)];
             currentWord = target.word;
-            
-            // Start the repeating female voice
             setTimeout(() => startRepeatingVoice(currentWord), 300);
 
             let opts = [target, ...questionBank.filter(q => q !== target).sort(() => 0.5-Math.random()).slice(0,3)].sort(() => 0.5-Math.random());
@@ -226,7 +241,7 @@
         function check(p, el, choice) {
             playSound('click_sound.mp3');
             if(choice === currentWord) {
-                stopRepeatingVoice(); // Correct answer! Stop the talking.
+                stopRepeatingVoice();
                 el.style.background = "var(--win-green)";
                 setTimeout(() => { doHit(p===1?2:1); nextRound(); }, 400);
             } else {
@@ -239,7 +254,6 @@
         function doHit(target) {
             if(target===1) h1--; else h2--;
             document.getElementById(`p${target}-hp`).style.width = (target===1 ? (h1/6)*100 : (h2/6)*100) + "%";
-            
             const img = document.getElementById(`p${target}-img`);
             img.style.filter = "brightness(5) invert(1)";
             setTimeout(() => img.style.filter="none", 200);
@@ -259,6 +273,11 @@
             const winnerIdx = (playerNum === 1) ? p1CharIdx : p2CharIdx;
             document.getElementById('win-text').innerText = "PLAYER " + playerNum + " IS THE PIRATE KING!";
             document.getElementById('winner-big-img').src = characters[winnerIdx].file;
+        }
+
+        function rematch() {
+            // Simply refresh the page—the LocalStorage will remember the mute state!
+            location.reload();
         }
     </script>
 </body>
