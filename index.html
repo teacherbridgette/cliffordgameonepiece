@@ -39,7 +39,7 @@
         .countdown { font-size: 12rem; color: var(--neon); text-shadow: 10px 10px 0 #000; z-index: 1001; }
         .main-btn { padding: 25px 60px; font-size: 3rem; border-radius: 60px; background: var(--neon); border: none; cursor: pointer; font-weight: bold; }
 
-        /* Win Proclamation */
+        /* Win Screen */
         #win-screen { background: radial-gradient(circle, #f1c40f, #e67e22); z-index: 2000; }
         .win-img { height: 70vh; filter: drop-shadow(0 0 30px white); animation: win-bounce 1s infinite alternate; }
         @keyframes win-bounce { from { transform: translateY(0) scale(1); } to { transform: translateY(-30px) scale(1.05); } }
@@ -107,12 +107,12 @@
         ];
 
         let p1CharIdx = null, p2CharIdx = null;
-        let currentWord, h1=6, h2=6; // Only 6 hits to win
+        let currentWord, h1=6, h2=6;
+        let audioRepeatInterval = null; // To track repeating voice
         const bgMusic = new Audio('bg_music.mp3');
         bgMusic.loop = true;
 
-        // Start music on load (if browser allows)
-        window.addEventListener('load', () => { bgMusic.play().catch(() => { console.log("Music waiting for interaction"); }); });
+        window.addEventListener('load', () => { bgMusic.play().catch(()=>{}); });
 
         function speakFemale(text) {
             window.speechSynthesis.cancel();
@@ -122,6 +122,20 @@
             window.speechSynthesis.speak(msg);
         }
 
+        // Start repeating the word every 3 seconds
+        function startRepeatingVoice(word) {
+            stopRepeatingVoice();
+            speakFemale(word); // Play immediately first
+            audioRepeatInterval = setInterval(() => {
+                speakFemale(word);
+            }, 3000); 
+        }
+
+        function stopRepeatingVoice() {
+            if(audioRepeatInterval) clearInterval(audioRepeatInterval);
+            window.speechSynthesis.cancel();
+        }
+
         function playSound(file) { const s = new Audio(file); s.play().catch(e=>{}); }
         function toggleMute() {
             bgMusic.muted = !bgMusic.muted;
@@ -129,7 +143,7 @@
         }
 
         function showStudy() {
-            bgMusic.play(); // Secondary trigger for music
+            bgMusic.play();
             document.getElementById('title-screen').style.display='none';
             document.getElementById('study-screen').style.display='flex';
             document.getElementById('study-content').innerHTML = questionBank.map(q => 
@@ -198,7 +212,9 @@
         function nextRound() {
             const target = questionBank[Math.floor(Math.random() * questionBank.length)];
             currentWord = target.word;
-            setTimeout(() => speakFemale(target.word), 300);
+            
+            // Start the repeating female voice
+            setTimeout(() => startRepeatingVoice(currentWord), 300);
 
             let opts = [target, ...questionBank.filter(q => q !== target).sort(() => 0.5-Math.random()).slice(0,3)].sort(() => 0.5-Math.random());
             [1, 2].forEach(p => {
@@ -210,6 +226,7 @@
         function check(p, el, choice) {
             playSound('click_sound.mp3');
             if(choice === currentWord) {
+                stopRepeatingVoice(); // Correct answer! Stop the talking.
                 el.style.background = "var(--win-green)";
                 setTimeout(() => { doHit(p===1?2:1); nextRound(); }, 400);
             } else {
@@ -228,6 +245,7 @@
             setTimeout(() => img.style.filter="none", 200);
             
             if(h1 <= 0 || h2 <= 0) {
+                stopRepeatingVoice();
                 bgMusic.pause();
                 playSound('win_sound.mp3');
                 showWinner(h1 <= 0 ? 2 : 1);
@@ -238,7 +256,6 @@
             document.getElementById('game-container').style.display = 'none';
             const winScreen = document.getElementById('win-screen');
             winScreen.style.display = 'flex';
-            
             const winnerIdx = (playerNum === 1) ? p1CharIdx : p2CharIdx;
             document.getElementById('win-text').innerText = "PLAYER " + playerNum + " IS THE PIRATE KING!";
             document.getElementById('winner-big-img').src = characters[winnerIdx].file;
